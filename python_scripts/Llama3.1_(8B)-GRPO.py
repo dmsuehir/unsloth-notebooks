@@ -32,7 +32,7 @@
 # # In[ ]:
 # 
 # 
-# get_ipython().run_cell_magic('capture', '', 'import os\nos.environ["UNSLOTH_VLLM_STANDBY"] = "1" # [NEW] Extra 30% context lengths!\nif "COLAB_" not in "".join(os.environ.keys()):\n    # If you\'re not in Colab, just use pip install or uv pip install\n    !pip install unsloth vllm\nelse:\n    pass # For Colab / Kaggle, we need extra instructions hidden below \\/\n')
+# get_ipython().run_cell_magic('capture', '', 'import os\nos.environ["UNSLOTH_VLLM_STANDBY"] = "1" # [NEW] Extra 30% context lengths!\nif "COLAB_" not in "".join(os.environ.keys()):\n    # If you\'re not in Colab, just use pip install or uv pip install\n    import sys; is_windows = True if sys.platform == "win32" else False\n    try: import subprocess; is_xpu = "Intel XPU" in str(subprocess.check_output(["xpu-smi"]))\n    except: is_xpu = False\n    if is_xpu and is_windows:\n        !pip install unsloth[intel-gpu-torch290]\n        if os.path.exists(r"C:\\Program Files (x86)\\Intel\\oneAPI\\setvars.bat")\n            !call "C:\\Program Files (x86)\\Intel\\oneAPI\\setvars.bat"\n            os.environ["USE_SYCL_KERNELS"] = "0"\n            os.environ["PYTHONUTF8"] = "1"\n    else:\n        !pip install unsloth vllm\nelse:\n    pass # For Colab / Kaggle, we need extra instructions hidden below \\/\n')
 # 
 # 
 # # In[ ]:
@@ -66,17 +66,19 @@
 
 from unsloth import FastLanguageModel
 import torch
-max_seq_length = 1024 # Can increase for longer reasoning traces
+import sys
+is_windows = True if sys.platform == 'win32' else False
+xpu_args = {'device_map': 'xpu'} if torch.xpu.is_available() else {}max_seq_length = 1024 # Can increase for longer reasoning traces
 lora_rank = 32 # Larger rank = smarter, but slower
 
 model, tokenizer = FastLanguageModel.from_pretrained(
     model_name = "unsloth/meta-Llama-3.1-8B-Instruct",
     max_seq_length = max_seq_length,
     load_in_4bit = True, # False for LoRA 16bit
-    fast_inference = True, # Enable vLLM fast inference
+    fast_inference = False if is_windows else True, # Enable vLLM fast inference
     max_lora_rank = lora_rank,
     gpu_memory_utilization = 0.9, # Reduce if out of memory
-)
+    **xpu_args)
 
 model = FastLanguageModel.get_peft_model(
     model,
@@ -210,7 +212,7 @@ training_args = GRPOConfig(
     weight_decay = 0.1,
     warmup_ratio = 0.1,
     lr_scheduler_type = "cosine",
-    optim = "paged_adamw_8bit",
+    optim = "adamw_torch" if torch.xpu.is_available() else "paged_adamw_8bit",
     logging_steps = 1,
     per_device_train_batch_size = 1,
     gradient_accumulation_steps = 1, # Increase to 4 for smoother training
@@ -258,6 +260,9 @@ trainer.train()
 
 # <a name="Inference"></a>
 # ### Inference
+# 
+# > Note that vLLM is not natively supported when using Windows. If you are running this notebook using Windows, see the [Unsloth Inference](https://docs.unsloth.ai/basics/inference-and-deployment/unsloth-inference) documentation for an inference example that does not use vLLM.
+# 
 # Now let's try the model we just trained! First, let's first try the model without any GRPO trained:
 
 # In[6]:

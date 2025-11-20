@@ -32,7 +32,7 @@
 # # In[ ]:
 # 
 # 
-# get_ipython().run_cell_magic('capture', '', 'import os\nos.environ["UNSLOTH_VLLM_STANDBY"] = "1" # [NEW] Extra 30% context lengths!\nif "COLAB_" not in "".join(os.environ.keys()):\n    # If you\'re not in Colab, just use pip install or uv pip install\n    !pip install unsloth vllm\nelse:\n    pass # For Colab / Kaggle, we need extra instructions hidden below \\/\n')
+# get_ipython().run_cell_magic('capture', '', 'import os\nos.environ["UNSLOTH_VLLM_STANDBY"] = "1" # [NEW] Extra 30% context lengths!\nif "COLAB_" not in "".join(os.environ.keys()):\n    # If you\'re not in Colab, just use pip install or uv pip install\n    import sys; is_windows = True if sys.platform == "win32" else False\n    try: import subprocess; is_xpu = "Intel XPU" in str(subprocess.check_output(["xpu-smi"]))\n    except: is_xpu = False\n    if is_xpu and is_windows:\n        !pip install unsloth[intel-gpu-torch290]\n        if os.path.exists(r"C:\\Program Files (x86)\\Intel\\oneAPI\\setvars.bat")\n            !call "C:\\Program Files (x86)\\Intel\\oneAPI\\setvars.bat"\n            os.environ["USE_SYCL_KERNELS"] = "0"\n            os.environ["PYTHONUTF8"] = "1"\n    else:\n        !pip install unsloth vllm\nelse:\n    pass # For Colab / Kaggle, we need extra instructions hidden below \\/\n')
 # 
 # 
 # # In[ ]:
